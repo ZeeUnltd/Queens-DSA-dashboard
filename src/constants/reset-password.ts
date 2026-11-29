@@ -1,9 +1,9 @@
 export const RESET_PASSWORD_COPY = {
-  title: 'Reset Password',
+  title: 'Forgot Password?',
   description:
-    'We will verify your account and send a one-time password to your registered contact.',
-  referralLabel: 'Referral Code',
-  referralPlaceholder: 'Enter your referral code',
+    'Provide your email address below to reset your password.',
+  emailLabel: 'Email Address',
+  emailPlaceholder: 'Write your email address',
   back: 'Back',
-  submit: 'Continue',
+  submit: 'Reset Password',
 } as const

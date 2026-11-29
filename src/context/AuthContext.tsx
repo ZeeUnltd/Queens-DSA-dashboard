@@ -1,13 +1,8 @@
 import { createContext, useContext, useEffect, useMemo, useState, type PropsWithChildren } from 'react'
-import { toast } from 'sonner'
-import { login as loginRequest, refreshAccessToken } from '../lib/api-client'
 import {
   clearAuthSession,
   getAuthEventName,
-  getRefreshExpiry,
   getStoredSession,
-  getTokenExpiry,
-  saveAuthSession,
   type StoredAuthSession,
 } from '../lib/auth-session'
 import type { AuthData, LoginRequest } from '../types/auth'
@@ -34,48 +29,12 @@ function AuthProvider({ children }: PropsWithChildren) {
     return () => window.removeEventListener(getAuthEventName(), sync)
   }, [])
 
-  useEffect(() => {
-    if (!session) return undefined
-
-    const accessExpiry = getTokenExpiry(session.token.accessToken)
-    const refreshExpiry = getRefreshExpiry(session)
-    const now = Date.now()
-    if (refreshExpiry <= now || (accessExpiry !== null && accessExpiry <= now)) {
-      clearAuthSession()
-      window.location.assign('/login')
-      return undefined
-    }
-
-    const refreshAt = accessExpiry ? accessExpiry - 60_000 : now + 300_000
-    const shouldLogoutAtRefreshExpiry = refreshExpiry <= refreshAt
-    const timer = window.setTimeout(() => {
-      if (shouldLogoutAtRefreshExpiry) {
-        clearAuthSession()
-        toast.error('Session expired', { description: 'Please log in again to continue.' })
-        window.location.assign('/login')
-        return
-      }
-
-      void refreshAccessToken().catch(() => {
-        toast.error('Session expired', { description: 'Please log in again to continue.' })
-        clearAuthSession()
-        window.location.assign('/login')
-      })
-    }, Math.max((shouldLogoutAtRefreshExpiry ? refreshExpiry : refreshAt) - now, 1_000))
-
-    return () => window.clearTimeout(timer)
-  }, [session])
-
   const value = useMemo<AuthContextValue>(() => ({
     session,
     isLoading,
-    login: async (request) => {
-      const data = await loginRequest(request)
-      saveAuthSession(data)
-      return data
-    },
+    login: async () => { throw new Error('Sign-in is unavailable while API endpoints are disconnected.') },
     logout: clearAuthSession,
-    refresh: refreshAccessToken,
+    refresh: async () => { throw new Error('Session refresh is unavailable while API endpoints are disconnected.') },
   }), [isLoading, session])
 
   return <AuthContext.Provider value={value}>{children}</AuthContext.Provider>

@@ -1,173 +1,230 @@
-import axios, { type AxiosError, type InternalAxiosRequestConfig } from 'axios'
-import type { ApiEnvelope, AuthData, AuthResponse, LoginRequest, RefreshTokenRequest } from '../types/auth'
-import type { DsaTopCard, ExportTransactionsParams, GetTransactionsParams, RmDsaReportCard, RmDsaSummaryRow, TransactionsPage } from '../types/dashboard'
-import {
-  clearAuthSession,
-  getAccessToken,
-  getStoredSession,
-  saveAuthSession,
-} from './auth-session'
+import axios from 'axios'
+import type { ApiEnvelope } from '../types/auth'
+import type {
+  AccountsOpenedCount,
+  ActiveBranchesCount,
+  ApproveDepositRequest,
+  AutoDebitRecord,
+  BranchPerformanceRow,
+  BranchSummaryRow,
+  CustomerActionResponse,
+  CustomerRegistration,
+  CustomerTypeSplit,
+  DepositRequest,
+  InitiateDepositRequest,
+  InitiateDepositResponse,
+  LienRequest,
+  PendingAuthorisationCount,
+  ProductStatsSummary,
+  RejectDepositRequest,
+} from '../types/admin'
+import { getStoredSession } from './auth-session'
 
 const apiClient = axios.create({
-  baseURL: import.meta.env.VITE_API_BASE_URL,
+  baseURL: import.meta.env.VITE_API_BASE_URL || 'https://coreinfra-001-site4.atempurl.com',
   headers: { 'Content-Type': 'application/json' },
+  timeout: 15_000,
 })
 
-let refreshPromise: Promise<string> | null = null
-
-function normalizeAuthData(data: AuthData, previous?: AuthData): AuthData {
-  return {
-    ...data,
-    userDetails: {
-      ...data.userDetails,
-      userName: data.userDetails.userName || previous?.userDetails.userName || '',
-      isRM: data.userDetails.isRM ?? previous?.userDetails.isRM ?? false,
-    },
-  }
-}
-
-async function refreshAccessToken() {
-  if (refreshPromise) return refreshPromise
-
-  const current = getStoredSession()
-  if (!current) return Promise.reject(new Error('No active session'))
-
-  const request: RefreshTokenRequest = {
-    refreshToken: current.token.refreshToken,
-    username: current.userDetails.userName,
-  }
-
-  refreshPromise = apiClient
-    .post<AuthResponse>('/api/Auth/refressAccessToken', request)
-    .then(({ data }) => {
-      if (!data.isSuccess) throw new Error(data.message)
-      const normalized = normalizeAuthData(data.data, current)
-      saveAuthSession(normalized)
-      return normalized.token.accessToken
-    })
-    .catch((error) => {
-      clearAuthSession()
-      throw error
-    })
-    .finally(() => {
-      refreshPromise = null
-    })
-
-  return refreshPromise
-}
-
 apiClient.interceptors.request.use((config) => {
-  const token = getAccessToken()
-  if (token) config.headers.Authorization = `Bearer ${token}`
+  const session = getStoredSession()
+  if (session?.token.accessToken) config.headers.Authorization = `Bearer ${session.token.accessToken}`
   return config
 })
 
-apiClient.interceptors.response.use(undefined, async (error: AxiosError) => {
-  const original = error.config as (InternalAxiosRequestConfig & { _retry?: boolean }) | undefined
-  if (error.response?.status !== 401 || !original || original._retry || original.url?.includes('/api/Auth/refressAccessToken')) {
-    return Promise.reject(error)
+function unwrapResponse<T>(response: ApiEnvelope<T>, fallbackMessage: string) {
+  if (!response || response.isSuccess !== true) {
+    throw new Error(response?.message || fallbackMessage)
   }
-
-  original._retry = true
-  const token = await refreshAccessToken()
-  original.headers.Authorization = `Bearer ${token}`
-  return apiClient(original)
-})
-
-export async function login(request: LoginRequest) {
-  const response = await apiClient.post<AuthResponse>('/api/dashboard/Dashboard Login', request)
-  if (!response.data.isSuccess) throw new Error(response.data.message)
-  return normalizeAuthData(response.data.data)
+  if (response.data === null || response.data === undefined) {
+    throw new Error(response.message || fallbackMessage)
+  }
+  return response.data
 }
 
-export async function getDsaActivitiesCards(referralId: number) {
-  const response = await apiClient.get<ApiEnvelope<DsaTopCard[]>>('/api/dashboard/GetDSAActivitiesCards', {
-    params: { ReferralId: referralId },
-  })
-  if (!response.data.isSuccess) throw new Error(response.data.message || 'Unable to load dashboard summary')
-  return response.data.data
+async function getBlobErrorMessage(blob: Blob, fallbackMessage: string) {
+  if (!blob.type.includes('json')) return fallbackMessage
+  try {
+    const payload = JSON.parse(await blob.text()) as { message?: string }
+    return payload.message || fallbackMessage
+  } catch {
+    return fallbackMessage
+  }
 }
 
-export async function getRmTopCards() {
-  const response = await apiClient.get<ApiEnvelope<DsaTopCard[]>>('/api/dashboard/top-cards')
-  if (!response.data.isSuccess) throw new Error(response.data.message || 'Unable to load dashboard summary')
-  return response.data.data
+function getDownloadFileName(contentDisposition?: string) {
+  const match = contentDisposition?.match(/filename\*?=(?:UTF-8''|")?([^";]+)/i)
+  return match?.[1] ? decodeURIComponent(match[1].replace(/"$/, '')) : 'customers.csv'
 }
 
-export async function getRmDsaSummary() {
-  const response = await apiClient.get<ApiEnvelope<RmDsaSummaryRow[]>>('/api/dashboard/GetAccountsByDSAorByDate')
-  if (!response.data.isSuccess) throw new Error(response.data.message || 'Unable to load DSA summary')
-  return response.data.data
+// Dashboard metrics — /api/dashboard
+
+export async function getPendingAuthorisationCount() {
+  const { data } = await apiClient.get<ApiEnvelope<PendingAuthorisationCount>>(
+    '/api/dashboard/pending-authorisation-count',
+  )
+  return unwrapResponse(data, 'Unable to load pending authorisation count')
 }
 
-export async function getRmDsaReportCards() {
-  const response = await apiClient.get<ApiEnvelope<RmDsaReportCard[]>>('/api/dashboard/GetAllDSAReportCards')
-  if (!response.data.isSuccess) throw new Error(response.data.message || 'Unable to load dashboard summary')
-  return response.data.data
+export async function getActiveBranchesCount() {
+  const { data } = await apiClient.get<ApiEnvelope<ActiveBranchesCount>>(
+    '/api/dashboard/active-branches-count',
+  )
+  return unwrapResponse(data, 'Unable to load active branches count')
 }
 
-export async function getTransactions({
-  pageNumber,
-  pageSize,
-  accountNumber,
-  transactionStartDate,
-  transactionEndDate,
-}: GetTransactionsParams) {
-  const response = await apiClient.get<ApiEnvelope<TransactionsPage>>('/api/dashboard/transactions', {
-    params: {
-      PageNumber: pageNumber,
-      PageSize: pageSize,
-      AccountNumber: accountNumber || undefined,
-      TransactionStartDate: transactionStartDate,
-      TransactionEndDate: transactionEndDate,
-    },
-  })
-  if (!response.data.isSuccess) throw new Error(response.data.message || 'Unable to load transactions')
-  return response.data.data
+export async function getCustomerTypeSplit() {
+  const { data } = await apiClient.get<ApiEnvelope<CustomerTypeSplit>>(
+    '/api/dashboard/customer-type-split',
+  )
+  return unwrapResponse(data, 'Unable to load customer type split')
 }
 
-export async function exportTransactions({ downloadOptions, transactionStartDate, transactionEndDate, transactionAmount, accountNumber, pageNumber, pageSize }: ExportTransactionsParams) {
-  const response = await apiClient.get<Blob>(`/api/dashboard/exportReport/${encodeURIComponent(downloadOptions)}`, {
-    params: {
-      TransactionStartDate: transactionStartDate,
-      TransactionEndDate: transactionEndDate,
-      TransactionAmount: transactionAmount,
-      AccountNumber: accountNumber || undefined,
-      PageNumber: pageNumber,
-      PageSize: pageSize,
-    },
+export async function getAccountsOpenedCount() {
+  const { data } = await apiClient.get<ApiEnvelope<AccountsOpenedCount>>(
+    '/api/dashboard/accounts-opened-count',
+  )
+  return unwrapResponse(data, 'Unable to load accounts opened count')
+}
+
+// Customers — /api/customers
+
+export async function exportCustomersCsv() {
+  const response = await apiClient.get<Blob>('/api/customers/export-csv', {
     responseType: 'blob',
     validateStatus: () => true,
   })
-
-  if (response.data.type.includes('json') || response.status >= 400) {
-    let payload: { isSuccess?: boolean; message?: string; data?: { data?: string; fileName?: string; fileType?: string } }
-    try {
-      payload = JSON.parse(await response.data.text()) as { isSuccess?: boolean; message?: string }
-    } catch {
-      throw new Error('Unable to export transactions')
-    }
-    if (payload.isSuccess === false) throw new Error(payload.message || 'Unable to export transactions')
-    if (response.status >= 400) throw new Error(payload.message || 'Unable to export transactions')
-
-    if (!payload.data?.data) throw new Error('Unable to export transactions')
-
-    const binary = atob(payload.data.data)
-    const bytes = Uint8Array.from(binary, (character) => character.charCodeAt(0))
-    return {
-      blob: new Blob([bytes], { type: payload.data.fileType || 'application/octet-stream' }),
-      fileName: payload.data.fileName,
-      fileType: payload.data.fileType,
-    }
+  if (response.status >= 400) {
+    throw new Error(await getBlobErrorMessage(response.data, 'Unable to export customers CSV'))
   }
-
-  if (response.status >= 400) throw new Error('Unable to export transactions')
+  if (response.data.type.includes('json')) {
+    throw new Error(await getBlobErrorMessage(response.data, 'Unable to export customers CSV'))
+  }
 
   return {
     blob: response.data,
-    fileName: undefined,
-    fileType: response.data.type,
+    fileName: getDownloadFileName(response.headers['content-disposition']),
   }
 }
 
-export { apiClient, refreshAccessToken }
+export async function getApprovedRegistrations() {
+  const { data } = await apiClient.get<ApiEnvelope<CustomerRegistration[]>>(
+    '/api/customers/approved-registrations',
+  )
+  return unwrapResponse(data, 'Unable to load approved registrations')
+}
+
+export async function getRejectedRegistrations() {
+  const { data } = await apiClient.get<ApiEnvelope<CustomerRegistration[]>>(
+    '/api/customers/rejected-registrations',
+  )
+  return unwrapResponse(data, 'Unable to load rejected registrations')
+}
+
+async function postCustomerAction(customerId: string, action: string, fallbackMessage: string, body?: LienRequest) {
+  const { data } = await apiClient.post<ApiEnvelope<CustomerActionResponse>>(
+    `/api/customers/${encodeURIComponent(customerId)}/${action}`,
+    body,
+  )
+  const result = unwrapResponse(data, fallbackMessage)
+  if (!result.success) throw new Error(result.message || fallbackMessage)
+  return result
+}
+
+export function restrictCustomer(customerId: string) {
+  return postCustomerAction(customerId, 'restrict', 'Unable to restrict customer')
+}
+
+export function unrestrictCustomer(customerId: string) {
+  return postCustomerAction(customerId, 'unrestrict', 'Unable to unrestrict customer')
+}
+
+export function blockCustomer(customerId: string) {
+  return postCustomerAction(customerId, 'block', 'Unable to block customer')
+}
+
+export function unblockCustomer(customerId: string) {
+  return postCustomerAction(customerId, 'unblock', 'Unable to unblock customer')
+}
+
+export function placeLien(customerId: string, body: LienRequest) {
+  return postCustomerAction(customerId, 'lien', 'Unable to place lien', body)
+}
+
+export function releaseLien(customerId: string) {
+  return postCustomerAction(customerId, 'lien/release', 'Unable to release lien')
+}
+
+// Branch performance — /api/Branches
+
+export async function getBranchPerformance() {
+  const { data } = await apiClient.get<ApiEnvelope<BranchPerformanceRow[]>>(
+    '/api/Branches/performance',
+  )
+  return unwrapResponse(data, 'Unable to load branch performance')
+}
+
+export async function getBranchSummary() {
+  const { data } = await apiClient.get<ApiEnvelope<BranchSummaryRow[]>>(
+    '/api/Branches/summary',
+  )
+  return unwrapResponse(data, 'Unable to load branch summary')
+}
+
+// Product stats — /api/ProductStats
+
+export async function getProductStatsSummary() {
+  const { data } = await apiClient.get<ApiEnvelope<ProductStatsSummary[]>>(
+    '/api/ProductStats/summary',
+  )
+  return unwrapResponse(data, 'Unable to load product stats summary')
+}
+
+export async function getAutoDebitRecords() {
+  const { data } = await apiClient.get<ApiEnvelope<AutoDebitRecord[]>>(
+    '/api/ProductStats/auto-debit',
+  )
+  return unwrapResponse(data, 'Unable to load auto-debit records')
+}
+
+// Deposit maker-checker — /api/FieldAgents
+
+export async function initiateDeposit(body: InitiateDepositRequest) {
+  const { data } = await apiClient.post<ApiEnvelope<InitiateDepositResponse>>(
+    '/api/FieldAgents/initiate-deposit',
+    body,
+  )
+  return unwrapResponse(data, 'Unable to initiate deposit')
+}
+
+export async function approveDeposit(body: ApproveDepositRequest) {
+  const { data } = await apiClient.post<ApiEnvelope<InitiateDepositResponse>>(
+    '/api/FieldAgents/approve-deposit',
+    body,
+  )
+  return unwrapResponse(data, 'Unable to approve deposit')
+}
+
+export async function rejectDeposit(body: RejectDepositRequest) {
+  const { data } = await apiClient.put<ApiEnvelope<InitiateDepositResponse>>(
+    '/api/FieldAgents/reject-deposit',
+    body,
+  )
+  return unwrapResponse(data, 'Unable to reject deposit')
+}
+
+export async function getPendingDepositRequests() {
+  const { data } = await apiClient.get<ApiEnvelope<DepositRequest[]>>(
+    '/api/FieldAgents/GetPendingDepositRequests',
+  )
+  return unwrapResponse(data, 'Unable to load pending deposit requests')
+}
+
+export async function getApprovedDepositRequests() {
+  const { data } = await apiClient.get<ApiEnvelope<DepositRequest[]>>(
+    '/api/FieldAgents/approvedDepositRequests',
+  )
+  return unwrapResponse(data, 'Unable to load approved deposit requests')
+}
+
+export { apiClient }

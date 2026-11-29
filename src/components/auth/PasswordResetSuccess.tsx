@@ -1,3 +1,4 @@
+import { Link } from '@tanstack/react-router'
 import successCheckIcon from '../../assets/success-check.svg'
 import closeIcon from '../../assets/proicons_cancel-circle.svg'
 import { PASSWORD_RESET_SUCCESS_COPY } from '../../constants/password-reset-success'
@@ -7,13 +8,13 @@ function PasswordResetSuccess() {
     <section className="auth-form auth-success-panel text-center">
       <div className="auth-success-card rounded-[32px] bg-white px-6 py-8 sm:px-12 sm:py-10">
         <div className="flex justify-end">
-          <a
+          <Link
             className="rounded-full focus:outline-none focus-visible:ring-4 focus-visible:ring-qm-brand/20"
-            href="/login"
+            to="/login"
             aria-label={PASSWORD_RESET_SUCCESS_COPY.closeLabel}
           >
             <img className="h-5 w-5" src={closeIcon} alt="" aria-hidden="true" />
-          </a>
+          </Link>
         </div>
 
         <div className="mx-auto mt-8 flex justify-center sm:mt-10">
@@ -28,12 +29,12 @@ function PasswordResetSuccess() {
           {PASSWORD_RESET_SUCCESS_COPY.description}
         </p>
 
-        <a
+        <Link
           className="auth-submit mt-14 inline-flex w-full items-center justify-center rounded-full bg-qm-brand px-6 py-5 text-[18px] font-medium text-white focus:outline-none focus-visible:ring-4 focus-visible:ring-qm-brand/25 sm:mt-16 sm:py-6"
-          href="/login"
+          to="/login"
         >
           {PASSWORD_RESET_SUCCESS_COPY.submit}
-        </a>
+        </Link>
       </div>
     </section>
   )

@@ -8,7 +8,7 @@ export type LoginFieldErrors = Partial<
 >
 
 export type ResetPasswordFormValues = {
-  referralCode: string
+  email: string
 }
 
 export type ResetPasswordFieldErrors = Partial<

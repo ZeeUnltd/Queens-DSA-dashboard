@@ -1,10 +1,12 @@
 import type { FormEvent } from 'react'
-import { useRef, useState } from 'react'
+import { useCallback, useEffect, useRef, useState } from 'react'
+import { Link, useNavigate } from '@tanstack/react-router'
 import backIcon from '../../assets/arrow-down.svg'
 import { OTP_COPY } from '../../constants/otp'
 import type { OtpFieldErrors, OtpFormValues } from '../../types/auth'
 
 const OTP_LENGTH = 6
+const RESEND_COOLDOWN = 60
 
 const INITIAL_VALUES: OtpFormValues = {
   otp: '',
@@ -14,7 +16,15 @@ function OtpForm() {
   const [values, setValues] = useState(INITIAL_VALUES)
   const [errors, setErrors] = useState<OtpFieldErrors>({})
   const [submitted, setSubmitted] = useState(false)
+  const [cooldown, setCooldown] = useState(RESEND_COOLDOWN)
   const inputRefs = useRef<Array<HTMLInputElement | null>>([])
+  const navigate = useNavigate()
+
+  useEffect(() => {
+    if (cooldown <= 0) return undefined
+    const timer = window.setInterval(() => setCooldown((s) => Math.max(s - 1, 0)), 1000)
+    return () => window.clearInterval(timer)
+  }, [cooldown])
 
   const updateValue = (value: string) => {
     const digitsOnly = value.replace(/\D/g, '').slice(0, OTP_LENGTH)
@@ -97,19 +107,25 @@ function OtpForm() {
     }
 
     setSubmitted(true)
-    window.location.assign('/create-password')
+    void navigate({ to: '/create-password' })
   }
+
+  const handleResend = useCallback(() => {
+    if (cooldown > 0) return
+    setCooldown(RESEND_COOLDOWN)
+    // TODO: call resend OTP API here
+  }, [cooldown])
 
   return (
     <form className="auth-form overflow-auto" onSubmit={handleSubmit} noValidate>
       <div className="mb-8">
-        <a
+        <Link
           className="auth-back-link focus:outline-none focus-visible:ring-4 focus-visible:ring-qm-brand/20"
-          href="/reset-password"
+          to="/reset-password"
         >
           <img className="auth-back-link__icon" src={backIcon} alt="" aria-hidden="true" />
           {OTP_COPY.back}
-        </a>
+        </Link>
       </div>
 
       <header className="mb-12">
@@ -165,12 +181,21 @@ function OtpForm() {
       <div className="mt-6 text-sm sm:text-base">
         <p className="text-qm-muted">
           {OTP_COPY.resendHint}{' '}
-          <a
-            className="font-semibold text-qm-brand underline-offset-4 hover:underline focus:outline-none focus-visible:ring-4 focus-visible:ring-qm-brand/20"
-            href="/otp"
-          >
-            {OTP_COPY.resend}
-          </a>
+          {cooldown > 0 ? (
+            <>
+              <span className="font-semibold text-qm-brand">{OTP_COPY.resend}</span>
+              {'  '}
+              <span className="text-qm-muted">{OTP_COPY.resendCountdown(cooldown)}</span>
+            </>
+          ) : (
+            <button
+              className="font-semibold text-qm-brand underline-offset-4 hover:underline focus:outline-none focus-visible:ring-4 focus-visible:ring-qm-brand/20"
+              type="button"
+              onClick={handleResend}
+            >
+              {OTP_COPY.resend}
+            </button>
+          )}
         </p>
       </div>
 
