@@ -3,21 +3,23 @@
 // ─────────────────────────────────────────────
 
 export type PendingAuthorisationCount = {
-  count: number
+  pendingCustomers: number
+  pendingWithdrawals: number
+  total: number
 }
 
 export type ActiveBranchesCount = {
-  count: number
+  activeBranches: number
 }
 
 export type CustomerTypeSplit = {
-  individual: number
-  corporate: number
+  personal: number
+  business: number
   total: number
 }
 
 export type AccountsOpenedCount = {
-  count: number
+  accountsOpened: number
   period?: string
 }
 
@@ -98,24 +100,17 @@ export type BranchSummaryRow = {
 // ─────────────────────────────────────────────
 
 export type ProductStatsSummary = {
-  productName: string
-  totalAccounts: number
-  totalBalance: number
-  totalDeposits: number
-  totalWithdrawals: number
-  activeCustomers: number
+  autoDebit: number
+  queensStash: number
+  queensLock: number
+  myKolo: number
+  smsNotifications: number
 }
 
-export type AutoDebitRecord = {
-  mandateId: string
-  customerId: string
-  customerName: string
-  accountNumber: string
-  amount: number
-  frequency: string
-  nextDebitDate: string
-  status: 'active' | 'paused' | 'cancelled' | string
-  productName: string
+export type AutoDebitSummary = {
+  total: number
+  active: number
+  inactive: number
 }
 
 // ─────────────────────────────────────────────
@@ -161,6 +156,33 @@ export type DepositRequest = {
   rejectedAt?: string
   rejectionReason?: string
 }
+
+export type PendingApprovalRecord = {
+  id?: number | string
+  depositRequestId?: string
+  reference?: string
+  referenceNumber?: string
+  transactionReference?: string
+  customerId?: number | string
+  customerName?: string
+  fullName?: string
+  firstName?: string
+  lastName?: string
+  accountNumber?: string
+  amount?: number
+  narration?: string
+  description?: string
+  initiatedBy?: string
+  initiator?: string
+  initiatedAt?: string
+  approvedBy?: string
+  approvedAt?: string
+  status?: string
+  level1ApprovalStatus?: string
+  level2ApprovalStatus?: string
+}
+
+export type PendingApprovalResult = PendingApprovalRecord[] | number
 
 export type DepositWithdrawalTransaction = {
   reference: string

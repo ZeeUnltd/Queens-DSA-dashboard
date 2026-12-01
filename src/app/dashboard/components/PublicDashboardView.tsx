@@ -6,12 +6,15 @@ import {
   getActiveBranchesCount,
   getCustomerTypeSplit,
   getPendingAuthorisationCount,
+  getPendingCustomerRegistrations,
   getPendingDepositRequests,
+  getPendingWithdrawalRequests,
 } from '../../../lib/api-client'
+import type { PendingApprovalRecord, PendingApprovalResult } from '../../../types/admin'
 import backdropScenery from '../../../assets/backdrop-scenery.png'
+import { formatCurrency } from './dashboard-formatters'
 
-const formatCount = (value: number) => value.toLocaleString('en-NG')
-const formatNaira = (value: number) => value.toLocaleString('en-NG', { style: 'currency', currency: 'NGN' })
+const formatCount = (value: number | undefined) => value === undefined ? '—' : value.toLocaleString('en-NG')
 
 type MetricCardProps = {
   title: string
@@ -52,12 +55,79 @@ function MetricCard({ title, value, detail, icon: Icon, isFeatured = false, isLo
   )
 }
 
+type AuthorisationRow = {
+  id: string
+  reference: string
+  type: string
+  customer: string
+  amount?: number
+  initiator: string
+  status: string
+}
+
+function getText(...values: (string | number | undefined)[]) {
+  const value = values.find((item) => item !== undefined && String(item).trim() !== '')
+  return value === undefined ? '—' : String(value)
+}
+
+function toAuthorisationRows(
+  result: PendingApprovalResult | undefined,
+  type: string,
+): AuthorisationRow[] {
+  if (!Array.isArray(result)) return []
+
+  return result.map((record: PendingApprovalRecord, index) => {
+    const customer = getText(
+      record.customerName,
+      record.fullName,
+      [record.firstName, record.lastName].filter(Boolean).join(' '),
+      record.customerId,
+    )
+    const reference = getText(
+      record.reference,
+      record.referenceNumber,
+      record.transactionReference,
+      record.depositRequestId,
+      record.id,
+      record.customerId,
+    )
+
+    return {
+      id: `${type}-${reference}-${index}`,
+      reference,
+      type,
+      customer,
+      amount: record.amount,
+      initiator: getText(record.initiatedBy, record.initiator),
+      status: getText(record.status, record.level2ApprovalStatus, record.level1ApprovalStatus, 'Pending'),
+    }
+  })
+}
+
 function PublicDashboardView() {
   const customers = useQuery({ queryKey: ['dashboard', 'customer-type-split'], queryFn: getCustomerTypeSplit })
   const accounts = useQuery({ queryKey: ['dashboard', 'accounts-opened-count'], queryFn: getAccountsOpenedCount })
   const pendingCount = useQuery({ queryKey: ['dashboard', 'pending-authorisation-count'], queryFn: getPendingAuthorisationCount })
   const branches = useQuery({ queryKey: ['dashboard', 'active-branches-count'], queryFn: getActiveBranchesCount })
-  const pendingRequests = useQuery({ queryKey: ['field-agents', 'pending-deposits'], queryFn: getPendingDepositRequests })
+  const pendingCustomers = useQuery({ queryKey: ['customers', 'pending-registrations'], queryFn: getPendingCustomerRegistrations })
+  const pendingWithdrawals = useQuery({ queryKey: ['field-agents', 'pending-withdrawals'], queryFn: getPendingWithdrawalRequests })
+  const pendingDeposits = useQuery({ queryKey: ['field-agents', 'pending-deposits'], queryFn: getPendingDepositRequests })
+  const authorisationRows = [
+    ...toAuthorisationRows(pendingCustomers.data, 'Account Opening'),
+    ...toAuthorisationRows(pendingWithdrawals.data, 'Withdrawal'),
+    ...toAuthorisationRows(pendingDeposits.data, 'Deposit'),
+  ]
+  const authorisationQueries = [pendingCustomers, pendingWithdrawals, pendingDeposits]
+  const authorisationErrors = authorisationQueries
+    .filter((query) => query.error)
+    .map((query) => query.error?.message)
+    .filter((message): message is string => Boolean(message))
+  const isAuthorisationLoading = authorisationQueries.some((query) => query.isPending)
+  const countOnlyResults = [
+    ['Account openings', pendingCustomers.data],
+    ['Withdrawals', pendingWithdrawals.data],
+    ['Deposits', pendingDeposits.data],
+  ].filter(([, result]) => typeof result === 'number' && result > 0) as [string, number][]
 
   return (
     <section className="space-y-5">
@@ -70,16 +140,25 @@ function PublicDashboardView() {
       <div className="grid gap-2.5 sm:grid-cols-2 md:grid-cols-4">
         <MetricCard
           title="Total Customers"
-          value={customers.data ? formatCount(customers.data.total) : undefined}
-          detail={customers.data ? `${formatCount(customers.data.individual)} Personal · ${formatCount(customers.data.corporate)} Corporate` : undefined}
+          value={customers.data?.total === undefined ? undefined : formatCount(customers.data.total)}
+          detail={customers.data?.personal === undefined || customers.data.business === undefined
+            ? undefined
+            : `${formatCount(customers.data.personal)} Personal · ${formatCount(customers.data.business)} Business`}
           icon={Users}
           isFeatured
           isLoading={customers.isPending}
           error={customers.error}
         />
-        <MetricCard title="Accounts Opened" value={accounts.data ? formatCount(accounts.data.count) : undefined} detail={accounts.data?.period} icon={UserRoundPlus} isLoading={accounts.isPending} error={accounts.error} />
-        <MetricCard title="Pending Authorisation" value={pendingCount.data ? formatCount(pendingCount.data.count) : undefined} detail="Account openings & transactions" icon={Clock3} isLoading={pendingCount.isPending} error={pendingCount.error} />
-        <MetricCard title="Total Active Branches" value={branches.data ? formatCount(branches.data.count) : undefined} icon={GitBranch} isLoading={branches.isPending} error={branches.error} />
+        <MetricCard title="Accounts Opened" value={accounts.data?.accountsOpened === undefined ? undefined : formatCount(accounts.data.accountsOpened)} detail={accounts.data?.period} icon={UserRoundPlus} isLoading={accounts.isPending} error={accounts.error} />
+        <MetricCard
+          title="Pending Authorisation"
+          value={pendingCount.data?.total === undefined ? undefined : formatCount(pendingCount.data.total)}
+          detail={pendingCount.data ? `${formatCount(pendingCount.data.pendingCustomers)} customers · ${formatCount(pendingCount.data.pendingWithdrawals)} withdrawals` : undefined}
+          icon={Clock3}
+          isLoading={pendingCount.isPending}
+          error={pendingCount.error}
+        />
+        <MetricCard title="Total Active Branches" value={branches.data?.activeBranches === undefined ? undefined : formatCount(branches.data.activeBranches)} icon={GitBranch} isLoading={branches.isPending} error={branches.error} />
       </div>
 
       <section>
@@ -97,31 +176,46 @@ function PublicDashboardView() {
               </TableRow>
             </TableHeader>
             <TableBody>
-              {pendingRequests.isPending ? (
-                <TableRow><TableCell className="px-5 py-8 text-center text-qm-muted" colSpan={6}>Loading pending requests…</TableCell></TableRow>
-              ) : pendingRequests.error ? (
-                <TableRow><TableCell className="px-5 py-8 text-center text-qm-brand" colSpan={6} role="alert">{pendingRequests.error.message}</TableCell></TableRow>
-              ) : pendingRequests.data?.length ? pendingRequests.data.map((request) => (
-                <TableRow key={request.depositRequestId} className="border-[#f1f1f1] hover:bg-[#fcfcfc]">
-                  <TableCell className="px-5 py-3 font-semibold text-qm-ink">{request.depositRequestId}</TableCell>
-                  <TableCell className="py-3">Deposit</TableCell>
-                  <TableCell className="py-3">
+              {authorisationRows.map((row) => (
+                <TableRow className="border-[#f1f1f1] hover:bg-[#fcfcfc]" key={row.id}>
+                  <TableCell className="px-5 py-2">{row.reference}</TableCell>
+                  <TableCell className="py-2">{row.type}</TableCell>
+                  <TableCell className="py-2">
                     <span className="flex items-center gap-2">
-                      <span className="flex h-6 w-6 items-center justify-center rounded-full bg-[#fff6f6] text-[9px] font-bold text-qm-brand">
-                        {request.customerName.slice(0, 2).toUpperCase()}
+                      <span className="flex h-6 w-6 shrink-0 items-center justify-center rounded-full bg-[#fff6f6] text-[9px] font-bold text-qm-brand">
+                        {row.customer === '—' ? '—' : row.customer.slice(0, 2).toUpperCase()}
                       </span>
-                      {request.customerName}
+                      {row.customer}
                     </span>
                   </TableCell>
-                  <TableCell className="py-3 font-medium">{formatNaira(request.amount)}</TableCell>
-                  <TableCell className="py-3">{request.initiatedBy}</TableCell>
-                  <TableCell className="py-3">
-                    <span className="rounded-full bg-[#fff4e5] px-2.5 py-1 text-[9px] font-medium text-[#d98a19]">{request.status}</span>
+                  <TableCell className="whitespace-nowrap py-2">{row.amount === undefined ? '—' : formatCurrency(row.amount)}</TableCell>
+                  <TableCell className="py-2">{row.initiator}</TableCell>
+                  <TableCell className="py-2">
+                    <span className="rounded-full bg-[#fff3df] px-2 py-1 text-[9px] text-[#c87800]">{row.status}</span>
                   </TableCell>
                 </TableRow>
-              )) : (
-                <TableRow><TableCell className="px-5 py-8 text-center text-qm-muted" colSpan={6}>No pending requests.</TableCell></TableRow>
-              )}
+              ))}
+              {isAuthorisationLoading && authorisationRows.length === 0 ? (
+                <TableRow><TableCell className="px-5 py-8 text-center text-qm-muted" colSpan={6}>Loading pending requests…</TableCell></TableRow>
+              ) : null}
+              {!isAuthorisationLoading && authorisationRows.length === 0 && authorisationErrors.length === 0 ? (
+                <TableRow><TableCell className="px-5 py-8 text-center text-qm-muted" colSpan={6}>No pending authorisation records.</TableCell></TableRow>
+              ) : null}
+              {authorisationErrors.map((message, index) => (
+                <TableRow key={`error-${index}`}>
+                  <TableCell className="px-5 py-2 text-qm-brand" colSpan={6} role="alert">{message}</TableCell>
+                </TableRow>
+              ))}
+              {countOnlyResults.map(([label, count]) => (
+                <TableRow key={`count-${label}`}>
+                  <TableCell className="px-5 py-2 text-qm-muted" colSpan={6} role="status">
+                    {label}: {formatCount(count)} pending; this endpoint returned a count without individual record details.
+                  </TableCell>
+                </TableRow>
+              ))}
+              {isAuthorisationLoading && authorisationRows.length > 0 ? (
+                <TableRow><TableCell className="px-5 py-2 text-center text-qm-muted" colSpan={6}>Loading remaining pending requests…</TableCell></TableRow>
+              ) : null}
             </TableBody>
           </Table>
         </div>

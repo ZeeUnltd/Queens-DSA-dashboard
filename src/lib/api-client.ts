@@ -1,35 +1,125 @@
-import axios from 'axios'
-import type { ApiEnvelope } from '../types/auth'
+import axios, { type AxiosError, type InternalAxiosRequestConfig } from 'axios'
+import type { ApiEnvelope, AuthData, AuthResponse, LoginRequest, RefreshTokenRequest } from '../types/auth'
 import type {
   AccountsOpenedCount,
   ActiveBranchesCount,
   ApproveDepositRequest,
-  AutoDebitRecord,
+  AutoDebitSummary,
   BranchPerformanceRow,
   BranchSummaryRow,
   CustomerActionResponse,
   CustomerRegistration,
   CustomerTypeSplit,
-  DepositRequest,
   InitiateDepositRequest,
   InitiateDepositResponse,
   LienRequest,
+  PendingApprovalRecord,
+  PendingApprovalResult,
   PendingAuthorisationCount,
   ProductStatsSummary,
   RejectDepositRequest,
 } from '../types/admin'
-import { getStoredSession } from './auth-session'
+import { clearAuthSession, getStoredSession, saveAuthSession } from './auth-session'
 
 const apiClient = axios.create({
-  baseURL: import.meta.env.VITE_API_BASE_URL || 'https://coreinfra-001-site4.atempurl.com',
+  baseURL: import.meta.env.VITE_API_BASE_URL || 'https://coreinfra-001-site1.atempurl.com',
   headers: { 'Content-Type': 'application/json' },
   timeout: 15_000,
 })
+
+let refreshPromise: Promise<string> | null = null
+
+function normalizeAuthData(data: AuthData, previous?: AuthData): AuthData {
+  const userDetails = data.userDetails ?? previous?.userDetails
+  if (!data.token?.accessToken || !data.token.refreshToken || !userDetails) {
+    throw new Error('The sign-in response did not contain a valid user session.')
+  }
+
+  return {
+    ...data,
+    userDetails: {
+      ...userDetails,
+      userName: userDetails.userName || previous?.userDetails.userName || '',
+      isRM: userDetails.isRM ?? previous?.userDetails.isRM ?? false,
+    },
+  }
+}
+
+function unwrapAuthResponse(response: AuthResponse, fallbackMessage: string, previous?: AuthData) {
+  const isSuccess = response.isSuccess ?? response.IsSuccess
+  const message = response.message ?? response.Message
+  const data = response.data ?? response.Data
+  if (isSuccess !== true) throw new Error(message || fallbackMessage)
+  if (!data) throw new Error(message || fallbackMessage)
+  return normalizeAuthData(data, previous)
+}
+
+export async function login(request: LoginRequest) {
+  const { data } = await apiClient.post<AuthResponse>('/api/dashboard/Dashboard Login', request)
+  return unwrapAuthResponse(data, 'Unable to log in. Please check your credentials.')
+}
+
+export async function refreshAccessToken() {
+  if (refreshPromise) return refreshPromise
+
+  const current = getStoredSession()
+  if (!current) throw new Error('No active session to refresh.')
+
+  const request: RefreshTokenRequest = {
+    refreshToken: current.token.refreshToken,
+    username: current.userDetails.userName,
+  }
+
+  refreshPromise = apiClient
+    .post<AuthResponse>('/api/Auth/refressAccessToken', request)
+    .then(({ data }) => unwrapAuthResponse(data, 'Unable to refresh your session.', current))
+    .then((authData) => {
+      saveAuthSession(authData)
+      return authData.token.accessToken
+    })
+    .catch((error: unknown) => {
+      clearAuthSession()
+      throw error
+    })
+    .finally(() => {
+      refreshPromise = null
+    })
+
+  return refreshPromise
+}
 
 apiClient.interceptors.request.use((config) => {
   const session = getStoredSession()
   if (session?.token.accessToken) config.headers.Authorization = `Bearer ${session.token.accessToken}`
   return config
+})
+
+apiClient.interceptors.response.use(undefined, async (error: AxiosError<{ message?: string; Message?: string }>) => {
+  const status = error.response?.status
+  const serverMessage = error.response?.data?.message ?? error.response?.data?.Message
+  const original = error.config as (InternalAxiosRequestConfig & { _retry?: boolean }) | undefined
+  const requestUrl = original?.url?.toLowerCase() ?? ''
+  const isAuthRequest = requestUrl.includes('/api/dashboard/dashboard login')
+    || requestUrl.includes('/api/auth/refressaccesstoken')
+
+  if (
+    status === 401
+    && original
+    && !original._retry
+    && !isAuthRequest
+    && getStoredSession()?.token.refreshToken
+  ) {
+    original._retry = true
+    const token = await refreshAccessToken()
+    original.headers.Authorization = `Bearer ${token}`
+    return apiClient(original)
+  }
+
+  if (status === 401) return Promise.reject(new Error(serverMessage || 'This endpoint requires an authenticated session (HTTP 401).'))
+  if (status === 403) return Promise.reject(new Error(serverMessage || 'You do not have permission to access this endpoint (HTTP 403).'))
+  if (status === 404) return Promise.reject(new Error(serverMessage || 'The API endpoint was not found (HTTP 404).'))
+  if (!error.response) return Promise.reject(new Error('Unable to reach the API host. Check the network connection and API URL.'))
+  return Promise.reject(new Error(serverMessage || `API request failed with status ${status}.`))
 })
 
 function unwrapResponse<T>(response: ApiEnvelope<T>, fallbackMessage: string) {
@@ -50,6 +140,19 @@ async function getBlobErrorMessage(blob: Blob, fallbackMessage: string) {
   } catch {
     return fallbackMessage
   }
+}
+
+type ApiListPage<T> = {
+  data?: T[]
+  Data?: T[]
+}
+
+function unwrapListOrCount<T>(response: ApiEnvelope<T[] | ApiListPage<T> | number>, fallbackMessage: string) {
+  const result = unwrapResponse(response, fallbackMessage)
+  if (typeof result === 'number' || Array.isArray(result)) return result
+  if (Array.isArray(result.data)) return result.data
+  if (Array.isArray(result.Data)) return result.Data
+  throw new Error(`${fallbackMessage}: the API returned an unsupported response shape.`)
 }
 
 function getDownloadFileName(contentDisposition?: string) {
@@ -85,6 +188,21 @@ export async function getAccountsOpenedCount() {
     '/api/dashboard/accounts-opened-count',
   )
   return unwrapResponse(data, 'Unable to load accounts opened count')
+}
+
+export async function getPendingCustomerRegistrations() {
+  const { data } = await apiClient.get<ApiEnvelope<PendingApprovalRecord[] | ApiListPage<PendingApprovalRecord> | number>>(
+    '/api/customers/pending-registrations',
+    { params: { PageNumber: 1, PageSize: 7 } },
+  )
+  return unwrapListOrCount(data, 'Unable to load pending customer registrations')
+}
+
+export async function getPendingWithdrawalRequests() {
+  const { data } = await apiClient.get<ApiEnvelope<PendingApprovalResult | ApiListPage<PendingApprovalRecord>>>(
+    '/api/FieldAgents/GetPendingWithdrawalRequests',
+  )
+  return unwrapListOrCount(data, 'Unable to load pending withdrawal requests')
 }
 
 // Customers — /api/customers
@@ -174,14 +292,14 @@ export async function getBranchSummary() {
 // Product stats — /api/ProductStats
 
 export async function getProductStatsSummary() {
-  const { data } = await apiClient.get<ApiEnvelope<ProductStatsSummary[]>>(
+  const { data } = await apiClient.get<ApiEnvelope<ProductStatsSummary>>(
     '/api/ProductStats/summary',
   )
   return unwrapResponse(data, 'Unable to load product stats summary')
 }
 
-export async function getAutoDebitRecords() {
-  const { data } = await apiClient.get<ApiEnvelope<AutoDebitRecord[]>>(
+export async function getAutoDebitSummary() {
+  const { data } = await apiClient.get<ApiEnvelope<AutoDebitSummary>>(
     '/api/ProductStats/auto-debit',
   )
   return unwrapResponse(data, 'Unable to load auto-debit records')
@@ -214,17 +332,17 @@ export async function rejectDeposit(body: RejectDepositRequest) {
 }
 
 export async function getPendingDepositRequests() {
-  const { data } = await apiClient.get<ApiEnvelope<DepositRequest[]>>(
+  const { data } = await apiClient.get<ApiEnvelope<PendingApprovalResult | ApiListPage<PendingApprovalRecord>>>(
     '/api/FieldAgents/GetPendingDepositRequests',
   )
-  return unwrapResponse(data, 'Unable to load pending deposit requests')
+  return unwrapListOrCount(data, 'Unable to load pending deposit requests')
 }
 
 export async function getApprovedDepositRequests() {
-  const { data } = await apiClient.get<ApiEnvelope<DepositRequest[]>>(
+  const { data } = await apiClient.get<ApiEnvelope<PendingApprovalResult | ApiListPage<PendingApprovalRecord>>>(
     '/api/FieldAgents/approvedDepositRequests',
   )
-  return unwrapResponse(data, 'Unable to load approved deposit requests')
+  return unwrapListOrCount(data, 'Unable to load approved deposit requests')
 }
 
 export { apiClient }

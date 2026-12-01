@@ -71,4 +71,13 @@ export type RefreshTokenRequest = {
   username: string
 }
 
-export type AuthResponse = ApiEnvelope<AuthData>
+export type AuthResponse = {
+  responseCode?: string
+  isSuccess?: boolean
+  message?: string
+  data?: AuthData
+  ResponseCode?: string
+  IsSuccess?: boolean
+  Message?: string
+  Data?: AuthData
+}

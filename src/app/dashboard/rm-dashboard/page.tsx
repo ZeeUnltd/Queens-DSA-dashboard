@@ -1,8 +1,8 @@
-import RmDashboardView from './components/RmDashboardView'
+import PublicDashboardView from '../components/PublicDashboardView'
 import DashboardShell from '../../../components/layout/DashboardShell'
 
 function RmDashboardPage() {
-  return <DashboardShell activeView="dsa-dashboard"><RmDashboardView /></DashboardShell>
+  return <DashboardShell activeView="summary"><PublicDashboardView /></DashboardShell>
 }
 
 export default RmDashboardPage

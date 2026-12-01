@@ -3,8 +3,7 @@ import { useQuery } from '@tanstack/react-query'
 import { Badge } from '@/components/ui/badge'
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table'
 import backdropScenery from '../../../../assets/backdrop-scenery.png'
-import { getAutoDebitRecords, getProductStatsSummary } from '../../../../lib/api-client'
-import type { AutoDebitRecord } from '../../../../types/admin'
+import { getAutoDebitSummary, getProductStatsSummary } from '../../../../lib/api-client'
 import {
   productNotificationsFixture,
   productSavingsFixture,
@@ -53,9 +52,16 @@ function ProductsView() {
   const summary = useQuery({ queryKey: ['products', 'summary'], queryFn: getProductStatsSummary })
   const autoDebit = useQuery({
     queryKey: ['products', 'auto-debit'],
-    queryFn: getAutoDebitRecords,
+    queryFn: getAutoDebitSummary,
     enabled: activeTab === 'Auto Debit',
   })
+  const productSummaryCards = summary.data ? [
+    { label: 'Auto Debit', value: summary.data.autoDebit },
+    { label: 'Queens Stash', value: summary.data.queensStash },
+    { label: 'Queens Lock', value: summary.data.queensLock },
+    { label: 'My Kolo', value: summary.data.myKolo },
+    { label: 'SMS Notifications', value: summary.data.smsNotifications },
+  ] : []
 
   return (
     <section className="space-y-4">
@@ -80,22 +86,19 @@ function ProductsView() {
           <p className="text-xs text-qm-muted" role="status">Loading product summary…</p>
         ) : summary.error ? (
           <p className="text-xs text-qm-brand" role="alert">{summary.error.message}</p>
-        ) : summary.data?.length ? summary.data.map((product, index) => {
+        ) : productSummaryCards.length ? productSummaryCards.map((product, index) => {
           const isFeatured = index === 0
           return (
             <article
               className={`min-h-[76px] rounded-xl border p-3 ${isFeatured ? 'border-qm-brand bg-qm-brand text-white' : 'border-[#eeeeee] bg-white text-qm-ink'}`}
-              key={product.productName}
+              key={product.label}
               style={isFeatured ? {
                 backgroundImage: `linear-gradient(rgba(182, 0, 0, 0.9), rgba(182, 0, 0, 0.9)), url(${backdropScenery})`,
                 backgroundSize: '100px',
               } : undefined}
             >
-              <h2 className={`text-[9px] ${isFeatured ? 'text-white' : 'text-qm-muted'}`}>{product.productName}</h2>
-              <strong className="mt-2 block text-xl font-bold">{product.totalAccounts.toLocaleString('en-NG')}</strong>
-              <p className={`mt-1 text-[8px] ${isFeatured ? 'text-white/90' : 'text-qm-muted'}`}>
-                {product.activeCustomers.toLocaleString('en-NG')} active · {formatNaira(product.totalBalance)}
-              </p>
+              <h2 className={`text-[9px] ${isFeatured ? 'text-white' : 'text-qm-muted'}`}>{product.label}</h2>
+              <strong className="mt-2 block text-xl font-bold">{product.value === undefined ? '—' : product.value.toLocaleString('en-NG')}</strong>
             </article>
           )
         }) : <p className="text-xs text-qm-muted" role="status">No product summary data.</p>}
@@ -117,32 +120,26 @@ function ProductsView() {
       </div>
 
       {activeTab === 'Auto Debit' ? (
-        <div className="overflow-x-auto rounded-xl border border-[#eeeeee]">
-          <Table className="min-w-[820px] text-[9px]">
-            <TableHeader><TableRow className="border-[#f1f1f1] hover:bg-transparent">
-              <TableHead className="px-3 py-2 text-[9px] text-qm-muted">Customer</TableHead>
-              <TableHead className="py-2 text-[9px] text-qm-muted">Product</TableHead>
-              <TableHead className="py-2 text-[9px] text-qm-muted">Amount</TableHead>
-              <TableHead className="py-2 text-[9px] text-qm-muted">Frequency</TableHead>
-              <TableHead className="py-2 text-[9px] text-qm-muted">Next Debit</TableHead>
-              <TableHead className="px-3 py-2 text-right text-[9px] text-qm-muted">Status</TableHead>
-            </TableRow></TableHeader>
-            <TableBody>
-              {autoDebit.isPending ? <TableRow><TableCell className="p-8 text-center text-qm-muted" colSpan={6}>Loading auto-debit records…</TableCell></TableRow> : null}
-              {autoDebit.error ? <TableRow><TableCell className="p-8 text-center text-qm-brand" colSpan={6} role="alert">{autoDebit.error.message}</TableCell></TableRow> : null}
-              {autoDebit.data?.map((row: AutoDebitRecord) => (
-                <TableRow className="border-[#f1f1f1] hover:bg-[#fcfcfc]" key={row.mandateId}>
-                  <TableCell className="px-3 py-2"><CustomerCell name={row.customerName} accountNumber={row.accountNumber} /></TableCell>
-                  <TableCell className="whitespace-nowrap py-2 text-qm-ink">{row.productName}</TableCell>
-                  <TableCell className="whitespace-nowrap py-2 text-[9px] text-qm-ink">{formatNaira(row.amount)}</TableCell>
-                  <TableCell className="py-2 text-qm-ink">{row.frequency}</TableCell>
-                  <TableCell className="whitespace-nowrap py-2 text-qm-ink">{row.nextDebitDate}</TableCell>
-                  <TableCell className="px-3 py-2 text-right"><Badge className={`border-0 text-[8px] font-medium capitalize ${row.status.toLowerCase() === 'active' ? 'bg-[#e6f7ed] text-[#22a45b]' : 'bg-[#fff2df] text-[#e99118]'}`}>{row.status}</Badge></TableCell>
-                </TableRow>
-              ))}
-              {autoDebit.data?.length === 0 ? <TableRow><TableCell className="p-8 text-center text-qm-muted" colSpan={6}>No auto-debit records.</TableCell></TableRow> : null}
-            </TableBody>
-          </Table>
+        <div className="space-y-3">
+          {autoDebit.isPending ? <p className="text-xs text-qm-muted" role="status">Loading auto-debit summary…</p> : null}
+          {autoDebit.error ? <p className="text-xs text-qm-brand" role="alert">{autoDebit.error.message}</p> : null}
+          {autoDebit.data ? (
+            <>
+              <div className="grid gap-2 sm:grid-cols-3">
+                {[
+                  { label: 'Total Mandates', value: autoDebit.data.total },
+                  { label: 'Active', value: autoDebit.data.active },
+                  { label: 'Inactive', value: autoDebit.data.inactive },
+                ].map((item) => (
+                  <article className="rounded-xl border border-[#eeeeee] bg-white p-3" key={item.label}>
+                    <h2 className="text-[9px] text-qm-muted">{item.label}</h2>
+                    <strong className="mt-2 block text-xl font-bold text-qm-ink">{item.value === undefined ? '—' : item.value.toLocaleString('en-NG')}</strong>
+                  </article>
+                ))}
+              </div>
+              <p className="text-[9px] text-qm-muted">The API returns mandate totals only; individual mandate details aren’t available from this endpoint.</p>
+            </>
+          ) : null}
         </div>
       ) : null}
 

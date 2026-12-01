@@ -2,9 +2,9 @@ import { useState, type FormEvent } from 'react'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { Plus, X } from 'lucide-react'
 import { toast } from 'sonner'
-import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table'
+import { formatCurrency } from '../../components/dashboard-formatters'
 import {
   approveDeposit,
   getApprovedDepositRequests,
@@ -14,36 +14,20 @@ import {
 } from '../../../../lib/api-client'
 import type {
   ApproveDepositRequest,
-  DepositRequest,
   InitiateDepositRequest,
+  PendingApprovalRecord,
   RejectDepositRequest,
 } from '../../../../types/admin'
-import { formatCurrency } from '../../components/dashboard-formatters'
 
 type Tab = 'pending' | 'approved'
-type Confirmation = { kind: 'approve' | 'reject'; request: DepositRequest } | null
-
-function formatDate(value: string) {
-  const date = new Date(value)
-  return Number.isNaN(date.getTime())
-    ? '—'
-    : new Intl.DateTimeFormat('en-NG', { dateStyle: 'medium', timeStyle: 'short' }).format(date)
-}
-
-function StatusBadge({ status }: { status: string }) {
-  const colors: Record<string, string> = {
-    pending: 'bg-[#fff5e6] text-[#ff9f1a]',
-    approved: 'bg-[#e5f9ef] text-[#15b75c]',
-    rejected: 'bg-[#fff0f0] text-qm-brand',
-  }
-  return <Badge className={`border-0 text-[10px] font-medium capitalize ${colors[status.toLowerCase()] ?? 'bg-[#f3f3f3] text-qm-muted'}`}>{status}</Badge>
-}
+type Confirmation = { kind: 'approve' | 'reject' } | null
 
 function FieldAgentsView() {
   const queryClient = useQueryClient()
   const [activeTab, setActiveTab] = useState<Tab>('pending')
   const [initiateOpen, setInitiateOpen] = useState(false)
   const [confirmation, setConfirmation] = useState<Confirmation>(null)
+  const [depositRequestId, setDepositRequestId] = useState('')
   const [customerId, setCustomerId] = useState('')
   const [accountNumber, setAccountNumber] = useState('')
   const [amount, setAmount] = useState('')
@@ -61,8 +45,8 @@ function FieldAgentsView() {
     queryFn: getApprovedDepositRequests,
     enabled: activeTab === 'approved',
   })
-  const requests: DepositRequest[] = activeTab === 'pending' ? pending.data ?? [] : approved.data ?? []
   const currentQuery = activeTab === 'pending' ? pending : approved
+  const requestRecords = Array.isArray(currentQuery.data) ? currentQuery.data : []
 
   const refreshLists = async () => Promise.all([
     queryClient.invalidateQueries({ queryKey: ['field-agents', 'pending-deposits'] }),
@@ -115,15 +99,15 @@ function FieldAgentsView() {
 
   function confirmAction(event: FormEvent<HTMLFormElement>) {
     event.preventDefault()
-    if (!confirmation) return
+    if (!confirmation || !depositRequestId.trim()) return
     if (confirmation.kind === 'approve') {
       approveMutation.mutate({
-        depositRequestId: confirmation.request.depositRequestId,
+        depositRequestId: depositRequestId.trim(),
         ...(comment.trim() ? { comment: comment.trim() } : {}),
       })
     } else {
       rejectMutation.mutate({
-        depositRequestId: confirmation.request.depositRequestId,
+        depositRequestId: depositRequestId.trim(),
         reason: rejectionReason.trim(),
       })
     }
@@ -174,33 +158,45 @@ function FieldAgentsView() {
               <TableRow><TableCell className="px-5 py-12 text-center text-sm text-qm-muted" colSpan={activeTab === 'pending' ? 7 : 6}>Loading {activeTab} deposits…</TableCell></TableRow>
             ) : currentQuery.error ? (
               <TableRow><TableCell className="px-5 py-12 text-center text-sm text-qm-brand" colSpan={activeTab === 'pending' ? 7 : 6} role="alert">{currentQuery.error.message}</TableCell></TableRow>
-            ) : requests.map((request) => (
-              <TableRow className="border-[#f1f1f1] hover:bg-[#fcfcfc]" key={request.depositRequestId}>
-                <TableCell className="px-5 py-3">
-                  <span className="flex items-center gap-3">
-                    <span className={`flex h-8 w-8 shrink-0 items-center justify-center rounded-full text-[10px] font-bold ${activeTab === 'approved' ? 'bg-[#e5f9ef] text-[#15b75c]' : 'bg-[#fff6f6] text-qm-brand'}`}>
-                      {request.customerName.slice(0, 2).toUpperCase()}
+            ) : requestRecords.length > 0 ? (
+              requestRecords.map((request: PendingApprovalRecord, index) => {
+                const requestId = request.depositRequestId ?? request.id
+                const customerName = request.customerName ?? request.fullName ?? request.accountNumber ?? '—'
+                const status = request.status ?? request.level2ApprovalStatus ?? request.level1ApprovalStatus ?? (activeTab === 'pending' ? 'Pending' : 'Approved')
+                return (
+                  <TableRow className="border-[#f1f1f1]" key={`${requestId ?? customerName}-${index}`}>
+                    <TableCell className="px-5 py-3">{customerName}</TableCell>
+                    <TableCell className="text-right">{request.amount === undefined ? '—' : formatCurrency(request.amount)}</TableCell>
+                    <TableCell>{request.narration ?? request.description ?? '—'}</TableCell>
+                    <TableCell>{request.initiatedBy ?? request.initiator ?? '—'}</TableCell>
+                    <TableCell>{activeTab === 'pending' ? request.initiatedAt ?? '—' : request.approvedBy ?? '—'}</TableCell>
+                    <TableCell>{activeTab === 'pending' ? status : request.approvedAt ?? '—'}</TableCell>
+                    {activeTab === 'pending' ? (
+                      <TableCell className="px-5 text-right">
+                        {requestId === undefined ? '—' : (
+                          <span className="flex justify-end gap-3">
+                            <button className="font-semibold text-[#15b75c] hover:underline" type="button" onClick={() => { setDepositRequestId(String(requestId)); setConfirmation({ kind: 'approve' }) }}>Approve</button>
+                            <button className="font-semibold text-qm-brand hover:underline" type="button" onClick={() => { setDepositRequestId(String(requestId)); setConfirmation({ kind: 'reject' }) }}>Reject</button>
+                          </span>
+                        )}
+                      </TableCell>
+                    ) : null}
+                  </TableRow>
+                )
+              })
+            ) : typeof currentQuery.data === 'number' && currentQuery.data > 0 ? (
+              <TableRow>
+                <TableCell className="px-5 py-12 text-center text-sm text-qm-muted" colSpan={activeTab === 'pending' ? 7 : 6}>
+                  The API reports {currentQuery.data.toLocaleString('en-NG')} {activeTab} deposit requests. Individual request details are not returned by this endpoint.
+                  {activeTab === 'pending' ? (
+                    <span className="mt-3 flex justify-center gap-4">
+                      <button className="font-semibold text-[#15b75c] hover:underline" type="button" onClick={() => { setDepositRequestId(''); setConfirmation({ kind: 'approve' }) }}>Approve by request ID</button>
+                      <button className="font-semibold text-qm-brand hover:underline" type="button" onClick={() => { setDepositRequestId(''); setConfirmation({ kind: 'reject' }) }}>Reject by request ID</button>
                     </span>
-                    <span><strong className="block text-sm text-qm-ink">{request.customerName}</strong><span className="block text-[10px] text-qm-muted">{request.accountNumber}</span></span>
-                  </span>
+                  ) : null}
                 </TableCell>
-                <TableCell className="text-right font-medium text-sm">{formatCurrency(request.amount)}</TableCell>
-                <TableCell className="text-sm">{request.narration ?? '—'}</TableCell>
-                <TableCell className="text-sm">{request.initiatedBy}</TableCell>
-                <TableCell className="text-sm">{activeTab === 'pending' ? formatDate(request.initiatedAt) : request.approvedBy ?? '—'}</TableCell>
-                <TableCell className="text-sm">{activeTab === 'pending' ? <StatusBadge status={request.status} /> : request.approvedAt ? formatDate(request.approvedAt) : '—'}</TableCell>
-                {activeTab === 'pending' ? (
-                  <TableCell className="px-5 text-right">
-                    <span className="flex items-center justify-end gap-2">
-                      <button className="font-semibold text-[#15b75c] disabled:opacity-50" disabled={isMutating} type="button" onClick={() => setConfirmation({ kind: 'approve', request })}>Approve</button>
-                      <span className="text-[#dedede]">|</span>
-                      <button className="font-semibold text-qm-brand disabled:opacity-50" disabled={isMutating} type="button" onClick={() => setConfirmation({ kind: 'reject', request })}>Reject</button>
-                    </span>
-                  </TableCell>
-                ) : null}
               </TableRow>
-            ))}
-            {!currentQuery.isPending && !currentQuery.error && requests.length === 0 ? (
+            ) : !currentQuery.isPending && !currentQuery.error && (currentQuery.data === 0 || requestRecords.length === 0) ? (
               <TableRow><TableCell className="px-5 py-12 text-center text-sm text-qm-muted" colSpan={activeTab === 'pending' ? 7 : 6}>No {activeTab} deposit requests.</TableCell></TableRow>
             ) : null}
           </TableBody>
@@ -235,7 +231,8 @@ function FieldAgentsView() {
               <h2 className="text-base font-semibold text-qm-ink" id="deposit-confirm-title">{confirmation.kind === 'approve' ? 'Approve deposit request?' : 'Reject deposit request?'}</h2>
               <button className="rounded-full p-1 text-qm-ink" type="button" aria-label="Close confirmation" disabled={isMutating} onClick={() => setConfirmation(null)}><X className="h-4 w-4" aria-hidden="true" /></button>
             </div>
-            <p className="mt-3 text-xs text-qm-muted">{confirmation.request.customerName} · {formatCurrency(confirmation.request.amount)}</p>
+            <p className="mt-3 text-xs text-qm-muted">Enter the deposit request ID to continue. The list endpoint does not include request details.</p>
+            <label className="mt-4 grid gap-1 text-xs font-medium text-qm-ink">Deposit request ID<input className="h-10 rounded-md border border-[#eeeeee] px-3 font-normal" required value={depositRequestId} onChange={(event) => setDepositRequestId(event.target.value)} /></label>
             {confirmation.kind === 'approve' ? (
               <label className="mt-4 grid gap-1 text-xs font-medium text-qm-ink">Comment <span className="font-normal text-qm-muted">(optional)</span><textarea className="min-h-20 rounded-md border border-[#eeeeee] p-2 font-normal" value={comment} onChange={(event) => setComment(event.target.value)} /></label>
             ) : (

@@ -1,10 +1,13 @@
 import { createContext, useContext, useEffect, useMemo, useState, type PropsWithChildren } from 'react'
+import { useQueryClient } from '@tanstack/react-query'
 import {
   clearAuthSession,
   getAuthEventName,
   getStoredSession,
+  saveAuthSession,
   type StoredAuthSession,
 } from '../lib/auth-session'
+import { login as authenticate, refreshAccessToken } from '../lib/api-client'
 import type { AuthData, LoginRequest } from '../types/auth'
 
 type AuthContextValue = {
@@ -18,6 +21,7 @@ type AuthContextValue = {
 const AuthContext = createContext<AuthContextValue | null>(null)
 
 function AuthProvider({ children }: PropsWithChildren) {
+  const queryClient = useQueryClient()
   const [session, setSession] = useState<StoredAuthSession | null>(() => getStoredSession())
   const [isLoading, setIsLoading] = useState(true)
 
@@ -32,10 +36,18 @@ function AuthProvider({ children }: PropsWithChildren) {
   const value = useMemo<AuthContextValue>(() => ({
     session,
     isLoading,
-    login: async () => { throw new Error('Sign-in is unavailable while API endpoints are disconnected.') },
-    logout: clearAuthSession,
-    refresh: async () => { throw new Error('Session refresh is unavailable while API endpoints are disconnected.') },
-  }), [isLoading, session])
+    login: async (request: LoginRequest) => {
+      const authData = await authenticate(request)
+      saveAuthSession(authData)
+      await queryClient.invalidateQueries()
+      return authData
+    },
+    logout: () => {
+      clearAuthSession()
+      queryClient.clear()
+    },
+    refresh: refreshAccessToken,
+  }), [isLoading, queryClient, session])
 
   return <AuthContext.Provider value={value}>{children}</AuthContext.Provider>
 }

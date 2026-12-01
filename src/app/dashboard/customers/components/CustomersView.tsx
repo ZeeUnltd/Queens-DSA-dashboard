@@ -221,14 +221,14 @@ function CustomersView() {
         />
         <SummaryCard
           label="Personal Accounts"
-          value={customerTypeSplit.data?.individual}
+          value={customerTypeSplit.data?.personal}
           isPending={customerTypeSplit.isPending}
           error={customerTypeSplit.error}
           icon={UserRound}
         />
         <SummaryCard
           label="Business Accounts"
-          value={customerTypeSplit.data?.corporate}
+          value={customerTypeSplit.data?.business}
           isPending={customerTypeSplit.isPending}
           error={customerTypeSplit.error}
           icon={BriefcaseBusiness}

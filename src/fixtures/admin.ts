@@ -4,36 +4,13 @@
  */
 
 import type {
-  AccountsOpenedCount,
   AccountOpeningApplication,
-  ActiveBranchesCount,
-  AutoDebitRecord,
   BranchPerformanceRow,
   BranchSummaryRow,
   CustomerRegistration,
   DepositRequest,
   DepositWithdrawalTransaction,
-  PendingAuthorisationCount,
-  CustomerTypeSplit,
-  ProductStatsSummary,
 } from '../types/admin'
-
-// ─── Dashboard metrics ────────────────────────────────────────────────────────
-
-export const pendingAuthorisationCountFixture: PendingAuthorisationCount = { count: 14 }
-
-export const activeBranchesCountFixture: ActiveBranchesCount = { count: 23 }
-
-export const customerTypeSplitFixture: CustomerTypeSplit = {
-  individual: 4812,
-  corporate: 376,
-  total: 5188,
-}
-
-export const accountsOpenedCountFixture: AccountsOpenedCount = {
-  count: 528,
-  period: 'This Month',
-}
 
 export const accountOpeningSummaryFixture = {
   personalApplications: 742,
@@ -165,21 +142,6 @@ export const branchSummaryFixture: BranchSummaryRow[] = [
 ]
 
 // ─── Product Stats ────────────────────────────────────────────────────────────
-
-export const productStatsSummaryFixture: ProductStatsSummary[] = [
-  { productName: 'Easy Savings',  totalAccounts: 2140, totalBalance: 3852000, totalDeposits: 7200000, totalWithdrawals: 3348000, activeCustomers: 1980 },
-  { productName: 'Queens Stash',  totalAccounts: 870,  totalBalance: 2000000, totalDeposits: 4100000, totalWithdrawals: 2100000, activeCustomers: 820  },
-  { productName: 'Queens Lock',   totalAccounts: 630,  totalBalance: 2703000, totalDeposits: 3900000, totalWithdrawals: 1197000, activeCustomers: 598  },
-  { productName: 'My Kolo',       totalAccounts: 410,  totalBalance: 497050,  totalDeposits: 820000,  totalWithdrawals: 322950,  activeCustomers: 390  },
-]
-
-export const autoDebitRecordsFixture: AutoDebitRecord[] = [
-  { mandateId: 'MD-001', customerId: 'CUS-001', customerName: 'Chioma Eze',          accountNumber: '0012345678', amount: 5000,  frequency: 'Monthly', nextDebitDate: '2026-12-01', status: 'active',    productName: 'My Kolo'       },
-  { mandateId: 'MD-002', customerId: 'CUS-002', customerName: 'Tunde Bakare',         accountNumber: '0023456789', amount: 10000, frequency: 'Monthly', nextDebitDate: '2026-12-05', status: 'active',    productName: 'Queens Stash'  },
-  { mandateId: 'MD-003', customerId: 'CUS-004', customerName: 'Fatima Aliyu',         accountNumber: '0034567890', amount: 2500,  frequency: 'Weekly',  nextDebitDate: '2026-11-30', status: 'active',    productName: 'Easy Savings'  },
-  { mandateId: 'MD-004', customerId: 'CUS-005', customerName: 'Yemi Adesanya',        accountNumber: '0045678901', amount: 20000, frequency: 'Monthly', nextDebitDate: '2026-12-10', status: 'paused',    productName: 'Queens Lock'   },
-  { mandateId: 'MD-005', customerId: 'CUS-003', customerName: 'Sunrise Logistics Ltd', accountNumber: '0056789012', amount: 50000, frequency: 'Monthly', nextDebitDate: '2026-12-15', status: 'cancelled', productName: 'Queens Stash'  },
-]
 
 // ─── Field Agents — Deposit Requests ─────────────────────────────────────────
 
