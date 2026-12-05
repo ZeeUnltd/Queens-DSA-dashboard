@@ -1,15 +1,13 @@
 import { createContext, useContext, useEffect, useMemo, useState, type PropsWithChildren } from 'react'
-import { toast } from 'sonner'
-import { login as loginRequest, refreshAccessToken } from '../lib/api-client'
+import { useQueryClient } from '@tanstack/react-query'
 import {
   clearAuthSession,
   getAuthEventName,
-  getRefreshExpiry,
   getStoredSession,
-  getTokenExpiry,
   saveAuthSession,
   type StoredAuthSession,
 } from '../lib/auth-session'
+import { login as authenticate, refreshAccessToken } from '../lib/api-client'
 import type { AuthData, LoginRequest } from '../types/auth'
 
 type AuthContextValue = {
@@ -23,6 +21,7 @@ type AuthContextValue = {
 const AuthContext = createContext<AuthContextValue | null>(null)
 
 function AuthProvider({ children }: PropsWithChildren) {
+  const queryClient = useQueryClient()
   const [session, setSession] = useState<StoredAuthSession | null>(() => getStoredSession())
   const [isLoading, setIsLoading] = useState(true)
 
@@ -34,49 +33,21 @@ function AuthProvider({ children }: PropsWithChildren) {
     return () => window.removeEventListener(getAuthEventName(), sync)
   }, [])
 
-  useEffect(() => {
-    if (!session) return undefined
-
-    const accessExpiry = getTokenExpiry(session.token.accessToken)
-    const refreshExpiry = getRefreshExpiry(session)
-    const now = Date.now()
-    if (refreshExpiry <= now || (accessExpiry !== null && accessExpiry <= now)) {
-      clearAuthSession()
-      window.location.assign('/login')
-      return undefined
-    }
-
-    const refreshAt = accessExpiry ? accessExpiry - 60_000 : now + 300_000
-    const shouldLogoutAtRefreshExpiry = refreshExpiry <= refreshAt
-    const timer = window.setTimeout(() => {
-      if (shouldLogoutAtRefreshExpiry) {
-        clearAuthSession()
-        toast.error('Session expired', { description: 'Please log in again to continue.' })
-        window.location.assign('/login')
-        return
-      }
-
-      void refreshAccessToken().catch(() => {
-        toast.error('Session expired', { description: 'Please log in again to continue.' })
-        clearAuthSession()
-        window.location.assign('/login')
-      })
-    }, Math.max((shouldLogoutAtRefreshExpiry ? refreshExpiry : refreshAt) - now, 1_000))
-
-    return () => window.clearTimeout(timer)
-  }, [session])
-
   const value = useMemo<AuthContextValue>(() => ({
     session,
     isLoading,
-    login: async (request) => {
-      const data = await loginRequest(request)
-      saveAuthSession(data)
-      return data
+    login: async (request: LoginRequest) => {
+      const authData = await authenticate(request)
+      saveAuthSession(authData)
+      await queryClient.invalidateQueries()
+      return authData
     },
-    logout: clearAuthSession,
+    logout: () => {
+      clearAuthSession()
+      queryClient.clear()
+    },
     refresh: refreshAccessToken,
-  }), [isLoading, session])
+  }), [isLoading, queryClient, session])
 
   return <AuthContext.Provider value={value}>{children}</AuthContext.Provider>
 }

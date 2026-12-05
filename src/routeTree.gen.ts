@@ -18,9 +18,14 @@ import { Route as OtpRouteImport } from './routes/otp'
 import { Route as PasswordResetSuccessRouteImport } from './routes/password-reset-success'
 import { Route as ResetPasswordRouteImport } from './routes/reset-password'
 import { Route as DashboardIndexRouteImport } from './routes/dashboard.index'
+import { Route as DashboardAccountOpeningRouteImport } from './routes/dashboard.account-opening'
 import { Route as DashboardAllDsasRouteImport } from './routes/dashboard.all-dsas'
 import { Route as DashboardBalanceMovementsRouteImport } from './routes/dashboard.balance-movements'
+import { Route as DashboardBranchesRouteImport } from './routes/dashboard.branches'
+import { Route as DashboardCustomersRouteImport } from './routes/dashboard.customers'
+import { Route as DashboardFieldAgentsRouteImport } from './routes/dashboard.field-agents'
 import { Route as DashboardKpiPerformanceRouteImport } from './routes/dashboard.kpi-performance'
+import { Route as DashboardProductStatsRouteImport } from './routes/dashboard.product-stats'
 import { Route as DashboardRmDashboardRouteImport } from './routes/dashboard.rm-dashboard'
 import { Route as DashboardTransactionsRouteImport } from './routes/dashboard.transactions'
 
@@ -69,6 +74,11 @@ const DashboardIndexRoute = DashboardIndexRouteImport.update({
   path: '/',
   getParentRoute: () => DashboardRoute,
 } as any)
+const DashboardAccountOpeningRoute = DashboardAccountOpeningRouteImport.update({
+  id: '/account-opening',
+  path: '/account-opening',
+  getParentRoute: () => DashboardRoute,
+} as any)
 const DashboardAllDsasRoute = DashboardAllDsasRouteImport.update({
   id: '/all-dsas',
   path: '/all-dsas',
@@ -80,9 +90,29 @@ const DashboardBalanceMovementsRoute =
     path: '/balance-movements',
     getParentRoute: () => DashboardRoute,
   } as any)
+const DashboardBranchesRoute = DashboardBranchesRouteImport.update({
+  id: '/branches',
+  path: '/branches',
+  getParentRoute: () => DashboardRoute,
+} as any)
+const DashboardCustomersRoute = DashboardCustomersRouteImport.update({
+  id: '/customers',
+  path: '/customers',
+  getParentRoute: () => DashboardRoute,
+} as any)
+const DashboardFieldAgentsRoute = DashboardFieldAgentsRouteImport.update({
+  id: '/field-agents',
+  path: '/field-agents',
+  getParentRoute: () => DashboardRoute,
+} as any)
 const DashboardKpiPerformanceRoute = DashboardKpiPerformanceRouteImport.update({
   id: '/kpi-performance',
   path: '/kpi-performance',
+  getParentRoute: () => DashboardRoute,
+} as any)
+const DashboardProductStatsRoute = DashboardProductStatsRouteImport.update({
+  id: '/product-stats',
+  path: '/product-stats',
   getParentRoute: () => DashboardRoute,
 } as any)
 const DashboardRmDashboardRoute = DashboardRmDashboardRouteImport.update({
@@ -105,9 +135,14 @@ export interface FileRoutesByFullPath {
   '/otp': typeof OtpRoute
   '/password-reset-success': typeof PasswordResetSuccessRoute
   '/reset-password': typeof ResetPasswordRoute
+  '/dashboard/account-opening': typeof DashboardAccountOpeningRoute
   '/dashboard/all-dsas': typeof DashboardAllDsasRoute
   '/dashboard/balance-movements': typeof DashboardBalanceMovementsRoute
+  '/dashboard/branches': typeof DashboardBranchesRoute
+  '/dashboard/customers': typeof DashboardCustomersRoute
+  '/dashboard/field-agents': typeof DashboardFieldAgentsRoute
   '/dashboard/kpi-performance': typeof DashboardKpiPerformanceRoute
+  '/dashboard/product-stats': typeof DashboardProductStatsRoute
   '/dashboard/rm-dashboard': typeof DashboardRmDashboardRoute
   '/dashboard/transactions': typeof DashboardTransactionsRoute
   '/dashboard/': typeof DashboardIndexRoute
@@ -120,9 +155,14 @@ export interface FileRoutesByTo {
   '/otp': typeof OtpRoute
   '/password-reset-success': typeof PasswordResetSuccessRoute
   '/reset-password': typeof ResetPasswordRoute
+  '/dashboard/account-opening': typeof DashboardAccountOpeningRoute
   '/dashboard/all-dsas': typeof DashboardAllDsasRoute
   '/dashboard/balance-movements': typeof DashboardBalanceMovementsRoute
+  '/dashboard/branches': typeof DashboardBranchesRoute
+  '/dashboard/customers': typeof DashboardCustomersRoute
+  '/dashboard/field-agents': typeof DashboardFieldAgentsRoute
   '/dashboard/kpi-performance': typeof DashboardKpiPerformanceRoute
+  '/dashboard/product-stats': typeof DashboardProductStatsRoute
   '/dashboard/rm-dashboard': typeof DashboardRmDashboardRoute
   '/dashboard/transactions': typeof DashboardTransactionsRoute
   '/dashboard': typeof DashboardIndexRoute
@@ -137,9 +177,14 @@ export interface FileRoutesById {
   '/otp': typeof OtpRoute
   '/password-reset-success': typeof PasswordResetSuccessRoute
   '/reset-password': typeof ResetPasswordRoute
+  '/dashboard/account-opening': typeof DashboardAccountOpeningRoute
   '/dashboard/all-dsas': typeof DashboardAllDsasRoute
   '/dashboard/balance-movements': typeof DashboardBalanceMovementsRoute
+  '/dashboard/branches': typeof DashboardBranchesRoute
+  '/dashboard/customers': typeof DashboardCustomersRoute
+  '/dashboard/field-agents': typeof DashboardFieldAgentsRoute
   '/dashboard/kpi-performance': typeof DashboardKpiPerformanceRoute
+  '/dashboard/product-stats': typeof DashboardProductStatsRoute
   '/dashboard/rm-dashboard': typeof DashboardRmDashboardRoute
   '/dashboard/transactions': typeof DashboardTransactionsRoute
   '/dashboard/': typeof DashboardIndexRoute
@@ -155,9 +200,14 @@ export interface FileRouteTypes {
     | '/otp'
     | '/password-reset-success'
     | '/reset-password'
+    | '/dashboard/account-opening'
     | '/dashboard/all-dsas'
     | '/dashboard/balance-movements'
+    | '/dashboard/branches'
+    | '/dashboard/customers'
+    | '/dashboard/field-agents'
     | '/dashboard/kpi-performance'
+    | '/dashboard/product-stats'
     | '/dashboard/rm-dashboard'
     | '/dashboard/transactions'
     | '/dashboard/'
@@ -170,9 +220,14 @@ export interface FileRouteTypes {
     | '/otp'
     | '/password-reset-success'
     | '/reset-password'
+    | '/dashboard/account-opening'
     | '/dashboard/all-dsas'
     | '/dashboard/balance-movements'
+    | '/dashboard/branches'
+    | '/dashboard/customers'
+    | '/dashboard/field-agents'
     | '/dashboard/kpi-performance'
+    | '/dashboard/product-stats'
     | '/dashboard/rm-dashboard'
     | '/dashboard/transactions'
     | '/dashboard'
@@ -186,9 +241,14 @@ export interface FileRouteTypes {
     | '/otp'
     | '/password-reset-success'
     | '/reset-password'
+    | '/dashboard/account-opening'
     | '/dashboard/all-dsas'
     | '/dashboard/balance-movements'
+    | '/dashboard/branches'
+    | '/dashboard/customers'
+    | '/dashboard/field-agents'
     | '/dashboard/kpi-performance'
+    | '/dashboard/product-stats'
     | '/dashboard/rm-dashboard'
     | '/dashboard/transactions'
     | '/dashboard/'
@@ -270,6 +330,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof DashboardIndexRouteImport
       parentRoute: typeof DashboardRoute
     }
+    '/dashboard/account-opening': {
+      id: '/dashboard/account-opening'
+      path: '/account-opening'
+      fullPath: '/dashboard/account-opening'
+      preLoaderRoute: typeof DashboardAccountOpeningRouteImport
+      parentRoute: typeof DashboardRoute
+    }
     '/dashboard/all-dsas': {
       id: '/dashboard/all-dsas'
       path: '/all-dsas'
@@ -284,11 +351,39 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof DashboardBalanceMovementsRouteImport
       parentRoute: typeof DashboardRoute
     }
+    '/dashboard/branches': {
+      id: '/dashboard/branches'
+      path: '/branches'
+      fullPath: '/dashboard/branches'
+      preLoaderRoute: typeof DashboardBranchesRouteImport
+      parentRoute: typeof DashboardRoute
+    }
+    '/dashboard/customers': {
+      id: '/dashboard/customers'
+      path: '/customers'
+      fullPath: '/dashboard/customers'
+      preLoaderRoute: typeof DashboardCustomersRouteImport
+      parentRoute: typeof DashboardRoute
+    }
+    '/dashboard/field-agents': {
+      id: '/dashboard/field-agents'
+      path: '/field-agents'
+      fullPath: '/dashboard/field-agents'
+      preLoaderRoute: typeof DashboardFieldAgentsRouteImport
+      parentRoute: typeof DashboardRoute
+    }
     '/dashboard/kpi-performance': {
       id: '/dashboard/kpi-performance'
       path: '/kpi-performance'
       fullPath: '/dashboard/kpi-performance'
       preLoaderRoute: typeof DashboardKpiPerformanceRouteImport
+      parentRoute: typeof DashboardRoute
+    }
+    '/dashboard/product-stats': {
+      id: '/dashboard/product-stats'
+      path: '/product-stats'
+      fullPath: '/dashboard/product-stats'
+      preLoaderRoute: typeof DashboardProductStatsRouteImport
       parentRoute: typeof DashboardRoute
     }
     '/dashboard/rm-dashboard': {
@@ -309,18 +404,28 @@ declare module '@tanstack/react-router' {
 }
 
 interface DashboardRouteChildren {
+  DashboardAccountOpeningRoute: typeof DashboardAccountOpeningRoute
   DashboardAllDsasRoute: typeof DashboardAllDsasRoute
   DashboardBalanceMovementsRoute: typeof DashboardBalanceMovementsRoute
+  DashboardBranchesRoute: typeof DashboardBranchesRoute
+  DashboardCustomersRoute: typeof DashboardCustomersRoute
+  DashboardFieldAgentsRoute: typeof DashboardFieldAgentsRoute
   DashboardKpiPerformanceRoute: typeof DashboardKpiPerformanceRoute
+  DashboardProductStatsRoute: typeof DashboardProductStatsRoute
   DashboardRmDashboardRoute: typeof DashboardRmDashboardRoute
   DashboardTransactionsRoute: typeof DashboardTransactionsRoute
   DashboardIndexRoute: typeof DashboardIndexRoute
 }
 
 const DashboardRouteChildren: DashboardRouteChildren = {
+  DashboardAccountOpeningRoute: DashboardAccountOpeningRoute,
   DashboardAllDsasRoute: DashboardAllDsasRoute,
   DashboardBalanceMovementsRoute: DashboardBalanceMovementsRoute,
+  DashboardBranchesRoute: DashboardBranchesRoute,
+  DashboardCustomersRoute: DashboardCustomersRoute,
+  DashboardFieldAgentsRoute: DashboardFieldAgentsRoute,
   DashboardKpiPerformanceRoute: DashboardKpiPerformanceRoute,
+  DashboardProductStatsRoute: DashboardProductStatsRoute,
   DashboardRmDashboardRoute: DashboardRmDashboardRoute,
   DashboardTransactionsRoute: DashboardTransactionsRoute,
   DashboardIndexRoute: DashboardIndexRoute,

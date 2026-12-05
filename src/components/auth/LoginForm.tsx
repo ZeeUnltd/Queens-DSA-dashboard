@@ -1,6 +1,6 @@
 import { useState } from 'react'
 import type { FormEvent } from 'react'
-import { useNavigate } from '@tanstack/react-router'
+import { Link, useNavigate } from '@tanstack/react-router'
 import { Eye, EyeOff } from 'lucide-react'
 import { toast } from 'sonner'
 import { LOGIN_COPY } from '../../constants/login'
@@ -142,9 +142,9 @@ function LoginForm() {
 
       <div className="mt-8 flex items-center justify-between gap-4 text-base">
         <span aria-hidden="true" />
-        <a className="font-semibold text-qm-brand underline-offset-4 hover:underline focus:outline-none focus-visible:ring-4 focus-visible:ring-qm-brand/20" href="/reset-password">
+        <Link className="font-semibold text-qm-brand underline-offset-4 hover:underline focus:outline-none focus-visible:ring-4 focus-visible:ring-qm-brand/20" to="/reset-password">
           {LOGIN_COPY.forgotPassword}
-        </a>
+        </Link>
       </div>
 
       {formError ? <p className="mt-5 text-sm text-red-700" role="alert">{formError}</p> : null}

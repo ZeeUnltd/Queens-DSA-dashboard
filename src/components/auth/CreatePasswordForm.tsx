@@ -1,5 +1,7 @@
 import type { FormEvent } from 'react'
-import { useState } from 'react'
+import { useMemo, useState } from 'react'
+import { Link, useNavigate } from '@tanstack/react-router'
+import { Check, X } from 'lucide-react'
 import backIcon from '../../assets/arrow-down.svg'
 import eyeSlash from '../../assets/eye-slash.svg'
 import { CREATE_PASSWORD_COPY } from '../../constants/create-password'
@@ -10,12 +12,24 @@ const INITIAL_VALUES: CreatePasswordFormValues = {
   confirmPassword: '',
 }
 
+function checkPasswordRules(password: string) {
+  return {
+    length: password.length >= 8,
+    special: /[^A-Za-z0-9]/.test(password),
+    uppercase: /[A-Z]/.test(password),
+    lowercase: /[a-z]/.test(password),
+  } as Record<string, boolean>
+}
+
 function CreatePasswordForm() {
   const [values, setValues] = useState(INITIAL_VALUES)
   const [errors, setErrors] = useState<CreatePasswordFieldErrors>({})
   const [showPassword, setShowPassword] = useState(false)
   const [showConfirmPassword, setShowConfirmPassword] = useState(false)
   const [submitted, setSubmitted] = useState(false)
+  const navigate = useNavigate()
+
+  const ruleResults = useMemo(() => checkPasswordRules(values.password), [values.password])
 
   const updateValue = (field: keyof CreatePasswordFormValues, value: string) => {
     setValues((current) => ({ ...current, [field]: value }))
@@ -28,8 +42,8 @@ function CreatePasswordForm() {
 
     if (!values.password) {
       nextErrors.password = 'Enter your new password.'
-    } else if (values.password.length < 8) {
-      nextErrors.password = 'Password must contain at least 8 characters.'
+    } else if (!ruleResults.length || !ruleResults.special || !ruleResults.uppercase || !ruleResults.lowercase) {
+      nextErrors.password = 'Password does not meet all requirements.'
     }
 
     if (!values.confirmPassword) {
@@ -52,19 +66,25 @@ function CreatePasswordForm() {
     }
 
     setSubmitted(true)
-    window.location.assign('/password-reset-success')
+    void navigate({ to: '/password-reset-success' })
   }
 
   return (
     <form className="auth-form overflow-auto" onSubmit={handleSubmit} noValidate>
-      <div className="mb-8">
-        <a
+      <div className="mb-8 flex items-center justify-between">
+        <Link
           className="auth-back-link focus:outline-none focus-visible:ring-4 focus-visible:ring-qm-brand/20"
-          href="/otp"
+          to="/otp"
         >
           <img className="auth-back-link__icon" src={backIcon} alt="" aria-hidden="true" />
           {CREATE_PASSWORD_COPY.back}
-        </a>
+        </Link>
+        <p className="text-sm text-qm-muted">
+          {CREATE_PASSWORD_COPY.signUpHint}{' '}
+          <Link className="font-semibold text-qm-brand hover:underline" to="/login">
+            {CREATE_PASSWORD_COPY.signUpLink}
+          </Link>
+        </p>
       </div>
 
       <header className="mb-12">
@@ -89,7 +109,7 @@ function CreatePasswordForm() {
               autoComplete="new-password"
               value={values.password}
               aria-invalid={Boolean(errors.password)}
-              aria-describedby={errors.password ? 'new-password-error' : undefined}
+              aria-describedby={errors.password ? 'new-password-error' : 'password-requirements'}
               onChange={(event) => updateValue('password', event.target.value)}
             />
             <button
@@ -139,6 +159,26 @@ function CreatePasswordForm() {
               {errors.confirmPassword}
             </p>
           ) : null}
+        </div>
+      </div>
+
+      {/* Password requirements checklist */}
+      <div className="mt-6" id="password-requirements">
+        <p className="mb-3 text-sm font-medium text-qm-ink">{CREATE_PASSWORD_COPY.requirements.title}</p>
+        <div className="flex flex-wrap gap-x-6 gap-y-2">
+          {CREATE_PASSWORD_COPY.requirements.rules.map((rule) => {
+            const passed = ruleResults[rule.key]
+            return (
+              <span key={rule.key} className="flex items-center gap-1.5 text-sm">
+                {passed ? (
+                  <Check className="h-4 w-4 text-[#15b75c]" aria-hidden="true" />
+                ) : (
+                  <X className="h-4 w-4 text-qm-brand" aria-hidden="true" />
+                )}
+                <span className={passed ? 'text-[#15b75c]' : 'text-qm-brand'}>{rule.label}</span>
+              </span>
+            )
+          })}
         </div>
       </div>
 

@@ -1,4 +1,15 @@
-export type DashboardView = 'summary' | 'transactions' | 'balance-movements' | 'kpi-performance' | 'dsa-dashboard' | 'all-dsas'
+export type DashboardView =
+  | 'summary'
+  | 'transactions'
+  | 'balance-movements'
+  | 'kpi-performance'
+  | 'dsa-dashboard'
+  | 'all-dsas'
+  | 'customers'
+  | 'account-opening'
+  | 'branches'
+  | 'product-stats'
+  | 'field-agents'
 
 export type ProductKey = 'easySavings' | 'queensStash' | 'queensLock' | 'myKolo'
 

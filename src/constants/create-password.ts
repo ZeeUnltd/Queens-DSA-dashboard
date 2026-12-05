@@ -1,10 +1,21 @@
 export const CREATE_PASSWORD_COPY = {
-  title: 'Create Password',
-  description: 'Use at least 8 characters including upper and lower case letters and a number.',
-  passwordLabel: 'New Password',
-  passwordPlaceholder: 'Enter your new password',
+  title: 'Create New Password',
+  description: 'Enter a new password of your choice below.',
+  passwordLabel: 'Password',
+  passwordPlaceholder: 'Write new password',
   confirmPasswordLabel: 'Confirm Password',
-  confirmPasswordPlaceholder: 'Re-enter your new password',
+  confirmPasswordPlaceholder: 'Confirm new password',
+  signUpHint: "Don't have an account yet?",
+  signUpLink: 'Sign Up',
   back: 'Back',
-  submit: 'Reset Password',
+  submit: 'Proceed',
+  requirements: {
+    title: 'Password must be:',
+    rules: [
+      { key: 'length', label: 'Minimum of 8 characters' },
+      { key: 'special', label: 'Has Special Character' },
+      { key: 'uppercase', label: 'Has Uppercase' },
+      { key: 'lowercase', label: 'Has Lowercase' },
+    ] as const,
+  },
 } as const
